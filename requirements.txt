@@ -1,0 +1,21 @@
+# Microsoft Agent Framework demos — shared dependencies
+# Docs: https://github.com/microsoft/agent-framework
+# Python 3.10+ required
+
+# Meta-package: installs agent-framework-core[all] plus every integration
+# (foundry, tools, mem0, redis, azure-cosmos, purview, etc.)
+agent-framework
+
+# Azure auth + Foundry connectivity used across the demos
+azure-identity
+
+# Load secrets/endpoints from a local .env file
+python-dotenv
+
+# Agent Governance Toolkit — policy-as-code tool governance (Security/ACS demo).
+# Pure-Python; no native build required.
+agent-governance-toolkit[full]
+
+# Textual TUI — used by the vendored harness console (harness/console/).
+# (rich and pydantic, also used by the console, come in via the packages above.)
+textual

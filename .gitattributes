@@ -1,0 +1,5 @@
+# Normalize line endings
+* text=auto eol=lf
+
+# Vendored from microsoft/agent-framework samples (MIT) — exclude from language stats
+harness/console/** linguist-vendored

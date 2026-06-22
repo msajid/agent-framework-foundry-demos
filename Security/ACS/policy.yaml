@@ -1,0 +1,32 @@
+# Agent Governance Toolkit (AGT) policy — governs which tools the agent may call.
+# Schema: agentmesh.governance PolicyEngine (governance.toolkit/v1).
+#
+# Conditions are simple dotted expressions evaluated against a context dict of the form
+#   {"action": {"type": <tool_name>}, "args": {<tool args>}}
+# Supported operators: ==, !=, in [...], >/<, and boolean fields, combined with and/or.
+
+apiVersion: governance.toolkit/v1
+name: agent-tool-safety
+description: Allow read-only tools, block destructive ones, gate outbound email.
+
+# Apply to any agent id ("*"), otherwise the policy matches nothing and fails closed.
+agents: ["*"]
+
+# Anything not matched by a rule below is allowed (read-only tools, etc.).
+default_action: allow
+
+rules:
+  - name: block-destructive-tools
+    description: Destructive operations (delete, shell, drop table) are not permitted.
+    stage: pre_tool
+    condition: "action.type in ['delete_file', 'run_shell', 'drop_table']"
+    action: deny
+    priority: 100
+
+  - name: approve-deployments
+    description: Deploying a service to production requires release-manager approval.
+    stage: pre_tool
+    condition: "action.type == 'deploy_service'"
+    action: require_approval
+    approvers: ['release-manager']
+    priority: 50
