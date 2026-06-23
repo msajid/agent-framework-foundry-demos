@@ -20,12 +20,25 @@ deny).
 
 ## How it works
 
-- `PolicyEngine` loads `policy.yaml` once at startup.
-- Each tool calls `gate("<tool_name>", **args)`, which evaluates the policy with context
-  `{"action": {"type": "<tool_name>"}, "args": {...}}`. Conditions match on
-  `action.type` (e.g. `action.type in ['delete_file', 'run_shell']`).
-- On `deny`/`require_approval` the tool returns a block message (with the matched rule
-  and reason) instead of running — the agent relays it to the user.
+- [`governance.py`](governance.py) loads `policy.yaml` into an AGT `PolicyEngine` once at
+  startup and exposes the `@governed` decorator (kept separate from the agent wiring in
+  [`main.py`](main.py)).
+- A `@governed` decorator wraps each tool: it derives the policy "action" from the
+  function name and uses the call's arguments as context — evaluating the policy with
+  `{"action": {"type": "<tool_name>"}, "args": {...}}`. Conditions match on `action.type`
+  (e.g. `action.type in ['delete_file', 'run_shell']`). Stack it under `@tool` so the
+  framework still reads the real parameter schema (preserved via `functools.wraps` +
+  `__signature__`):
+
+  ```python
+  @tool
+  @governed
+  async def delete_file(path: str) -> str:
+      """Delete a file from the workspace."""
+      return f"Deleted '{path}'."
+  ```
+- On `deny`/`require_approval` the decorator returns a block message (with the matched
+  rule and reason) instead of running the tool — the agent relays it to the user.
 
 > Note: AGT's higher-level `govern()` wrapper infers the policy "action" from a call's
 > first positional arg, which doesn't capture a tool's name when Agent Framework calls

@@ -23,74 +23,51 @@ from pathlib import Path
 from agent_framework import Agent, tool
 from agent_framework.devui import serve
 from agent_framework.foundry import FoundryChatClient
-from agentmesh.governance import PolicyDecision, PolicyEngine
 from azure.identity import DefaultAzureCredential
 from dotenv import load_dotenv
+
+sys.path.insert(0, str(Path(__file__).parent))
+from governance import POLICY_PATH, evaluate, governed  # noqa: E402
 
 # Load environment variables from the repo-root .env file (shared across demos).
 load_dotenv()
 
-POLICY_PATH = str(Path(__file__).with_name("policy.yaml"))
 
-# One deterministic policy engine, shared by every tool. "deny_overrides" means any
-# matching deny wins regardless of priority.
-ENGINE = PolicyEngine(conflict_strategy="deny_overrides")
-ENGINE.load_yaml_file(POLICY_PATH)
-
-
-def evaluate(tool_name: str, **args) -> PolicyDecision:
-    """Ask the policy engine whether this tool call is permitted."""
-    return ENGINE.evaluate("*", {"action": {"type": tool_name}, "args": args})
-
-
-def gate(tool_name: str, **args) -> str | None:
-    """Return a block message if the policy denies/gates the call, else None."""
-    decision = evaluate(tool_name, **args)
-    if decision.action in ("deny", "require_approval"):
-        return f"⛔ Governance blocked '{tool_name}' [rule: {decision.matched_rule}]: {decision.reason}"
-    return None
-
-
-# --- Tools (each checks the policy before doing its work) ---------------------
+# --- Tools — `@governed` enforces the policy automatically from the function name ----
 
 
 @tool
+@governed
 async def web_search(query: str) -> str:
     """Search the web for a query."""
-    if (blocked := gate("web_search", query=query)) is not None:
-        return blocked
     return f"Top results for '{query}': Agent governance best practices, policy-as-code guides."
 
 
 @tool
+@governed
 async def read_file(path: str) -> str:
     """Read a file from the workspace."""
-    if (blocked := gate("read_file", path=path)) is not None:
-        return blocked
     return f"Contents of '{path}': (demo placeholder text)."
 
 
 @tool
+@governed
 async def delete_file(path: str) -> str:
     """Delete a file from the workspace."""
-    if (blocked := gate("delete_file", path=path)) is not None:
-        return blocked
     return f"Deleted '{path}'."
 
 
 @tool
+@governed
 async def run_shell(command: str) -> str:
     """Run a shell command."""
-    if (blocked := gate("run_shell", command=command)) is not None:
-        return blocked
     return f"Ran: {command}"
 
 
 @tool
+@governed
 async def deploy_service(service: str, version: str) -> str:
     """Deploy a service to production."""
-    if (blocked := gate("deploy_service", service=service, version=version)) is not None:
-        return blocked
     return f"Deployed {service} {version} to production."
 
 
